@@ -18,7 +18,9 @@ on:
 
 jobs:
   smoke-test:
-    runs-on: ${{ (inputs.arch == 'arm64') && fromJSON('["self-hosted", "ARM64"]') || fromJSON('["self-hosted", "X64"]') }}
+    # PRs from forks get no secrets and must not run on our own machines, so they run on a
+    # GitHub runner, with Memgraph unlicensed.
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || (inputs.arch == 'arm64') && fromJSON('["self-hosted", "ARM64"]') || fromJSON('["self-hosted", "X64"]') }}
     env:
       EXPORTER_IMAGE: memgraph/prometheus-exporter:ci-${{ github.run_id }}
       MEMGRAPH_IMAGE: memgraph/memgraph:latest
@@ -29,7 +31,24 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # A short-lived Enterprise licence from the CI license service, reachable over Tailscale.
+      - name: Check out the licence script
+        if: ${{ !github.event.pull_request.head.repo.fork }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: memgraph/memgraph
+          ref: master
+          path: .memgraph
+          sparse-checkout: tools/ci
+
+      - name: Fetch enterprise license
+        if: ${{ !github.event.pull_request.head.repo.fork }}
+        run: .memgraph/tools/ci/fetch-license.sh
+        env:
+          CI_LICENSE_API_ENDPOINT: ${{ secrets.CI_LICENSE_API_ENDPOINT }}
+          CI_LICENSE_API_KEY: ${{ secrets.CI_LICENSE_API_KEY }}
 
       - name: Build exporter image
         run: docker build --tag "$EXPORTER_IMAGE" .
@@ -47,8 +66,8 @@ jobs:
             --network "$NETWORK" \
             -p 7687:7687 \
             -p 9091:9091 \
-            -e MEMGRAPH_ENTERPRISE_LICENSE=${{ secrets.MEMGRAPH_ENTERPRISE_LICENSE }} \
-            -e MEMGRAPH_ORGANIZATION_NAME=${{ secrets.MEMGRAPH_ORGANIZATION_NAME }} \
+            -e MEMGRAPH_ENTERPRISE_LICENSE \
+            -e MEMGRAPH_ORGANIZATION_NAME \
             "$MEMGRAPH_IMAGE" \
             --also-log-to-stderr=true
 
