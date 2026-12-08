@@ -34,7 +34,7 @@ WORKDIR /code
 
 COPY --from=builder --chown=nonroot:nonroot /install /code/site-packages
 COPY --chown=nonroot:nonroot \
-     mg_exporter.py \
+     mg_exporter.py metrics_response.py \
      standalone_main.py standalone_model.py standalone_config.yaml \
      ha_main.py ha_model.py ha_config.yaml \
      ./
