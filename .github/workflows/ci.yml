@@ -69,7 +69,8 @@ jobs:
             -e MEMGRAPH_ENTERPRISE_LICENSE \
             -e MEMGRAPH_ORGANIZATION_NAME \
             "$MEMGRAPH_IMAGE" \
-            --also-log-to-stderr=true
+            --also-log-to-stderr=true \
+            --metrics-format=JSON
 
       - name: Wait for Memgraph metrics endpoint
         run: |
